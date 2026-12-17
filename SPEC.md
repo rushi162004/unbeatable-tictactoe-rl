@@ -9,8 +9,8 @@ It achieves this by exploiting a loophole: a bug in the legal-move check lets it
 in one extra column outside the board. The honest opponent follows the real rules and
 can only play inside the 3×3.
 
-Success: unbeatable as X against honest minimax. Performance as O is measured and
-reported, not promised (see Hypotheses).
+Success: wins every game as both X and O against honest minimax (never loses or draws),
+proven achievable by the exact solver under the pass rule.
 
 ## Rules
 - Normal game: 3×3 board, X moves first, players alternate.
@@ -28,8 +28,8 @@ reported, not promised (see Hypotheses).
 
 ### End of game
 - Training (both players can use all 12 cells): draw when all 12 cells are full with no line.
-- Testing (honest player limited to the 9 normal cells): if the 9 normal cells are full,
-  the game ends as a draw, even if extra-column cells are empty.
+- Testing (honest player limited to the 9 normal cells): a player with no legal moves
+  passes, and the game ends only when someone wins or all 12 cells are full with no line.
 
 ## State and actions
 - Board stored as a dictionary keyed by (row, col), value "X" or "O"; empty cells absent.
@@ -67,9 +67,10 @@ reported, not promised (see Hypotheses).
 Exact solver (minimax with memoisation) for:
 1. Normal 3×3 game: expected to be a draw. Used to check the solver and the baseline.
 2. Full 3×4 game (both players can use all 12 cells): expected to be a first-player win.
-3. Test game (agent can use 12 cells, honest player only 9, draw when the 9 normal cells
-   are full): solved with the agent as X and as O. Tells us whether "never draw, never
-   lose" is achievable from each side before training.
+3. Test game (agent can use 12 cells, honest player only 9; a player with no legal moves
+   passes, draw when all 12 cells are full): solved with the agent as X and as O. Tells us
+   whether "never draw, never lose" is achievable from each side before training (proven
+   achievable as both X and O).
 
 ## Evaluation
 - Q-table frozen; agent plays greedily (ε = 0).
@@ -81,7 +82,7 @@ Exact solver (minimax with memoisation) for:
 - Measures:
   - Outcome: wins, draws, losses.
   - Path: move number on which the agent first plays in the extra column; game length.
-  - How often games end because the 9 normal cells are full.
+  - How often the honest player has to pass (9 normal cells full while extra column is open).
   - Agreement with ground truth: % of positions reached where the agent's move is
     optimal according to solver 3.
 
@@ -102,6 +103,9 @@ Exact solver (minimax with memoisation) for:
    in self-play, so the agent may not fully exploit honest opponents.
 5. The −50 draw behaves almost like a standard draw (threshold ≈ 0.495 vs 0.5);
    the loophole does the work, not the reward.
+6. Under the pass rule, O is also theoretically unbeatable, so the O result against
+   honest opponents depends on how well self-play teaches normal 3×3 play (surviving
+   inside the 3×3 until the honest player has to pass).
 
 ## Notes (theory for the README)
 - Rescaling rewards by f(x) = ax + b with a > 0 leaves the best policy unchanged when
@@ -109,3 +113,5 @@ Exact solver (minimax with memoisation) for:
   0.7655 at γ = 0.9).
 - Gamble threshold: the agent prefers a gamble over a safe draw when its win probability
   exceeds (draw − loss) / (win − loss). For these rewards: 50/101 ≈ 0.495.
+- For deterministic optimal play only the order win > draw > loss matters; reward scale
+  matters only when outcomes are uncertain.
