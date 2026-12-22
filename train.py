@@ -1,8 +1,4 @@
-"""Self-play training scaffolding, ε-schedule, and progress logging.
-
-The TD update logic inside ``play_training_game`` is intentionally left as
-TODO hooks for the user to implement.
-"""
+"""Self-play Q-learning training loop, ε-schedule, and progress logging."""
 
 from __future__ import annotations
 
@@ -62,6 +58,18 @@ def epsilon_for_game(game_idx: int, config: TrainConfig) -> float:
     return config.eps_start + progress * (config.eps_end - config.eps_start)
 
 
+def _td_update(
+    agent: QAgent,
+    state_view: MoverView,
+    move: Move,
+    target: float,
+    alpha: float,
+) -> None:
+    """Apply one tabular TD(0) update: Q(s, a) <- Q(s, a) + alpha * (target - Q(s, a))."""
+    old_q = agent.get_q(state_view, move)
+    agent.set_q(state_view, move, old_q + alpha * (target - old_q))
+
+
 def play_training_game(
     agent: QAgent,
     config: TrainConfig,
@@ -82,26 +90,38 @@ def play_training_game(
     last_step: dict[Player, tuple[MoverView, Move] | None] = {"X": None, "O": None}
 
     while True:
+        # When `turn` is about to move again, `board` is the s' reached after
+        # the opponent's reply, so update `turn`'s previous (state, action).
+        prev = last_step[turn]
+        if prev is not None:
+            prev_state, prev_move = prev
+            target = config.gamma * agent.max_q(board, turn, allow_extra_col)
+            _td_update(agent, prev_state, prev_move, target, config.alpha)
+
         if turn == "O":
             o_q_gaps.append(agent.q_value_gap(board, "O", allow_extra_col))
 
         state_view = to_mover_view(board, turn)
         move = agent.choose_move(board, turn, allow_extra_col, epsilon, rng)
-
-        # TODO: If `last_step[turn]` is not None, update `turn`'s previous
-        # (state, action) using `board` as the next state s' (target = 0 + max Q).
-
-        # TODO: Remember `(state_view, move)` in `last_step[turn]`.
+        last_step[turn] = (state_view, move)
 
         next_board = apply_move(board, move, turn)
         winner = check_winner(next_board, move)
         if winner is not None:
-            # TODO: Apply terminal updates for both players
-            # (winner gets `config.reward_win`, loser gets `config.reward_loss`).
+            loser = other_player(winner)
+            win_step = last_step[winner]
+            if win_step is not None:
+                _td_update(agent, win_step[0], win_step[1], config.reward_win, config.alpha)
+            lose_step = last_step[loser]
+            if lose_step is not None:
+                _td_update(agent, lose_step[0], lose_step[1], config.reward_loss, config.alpha)
             return winner, o_q_gaps
 
         if is_draw(next_board, config.mode):
-            # TODO: Apply terminal draw updates for both players (`config.reward_draw`).
+            for player in ("X", "O"):
+                step = last_step[player]
+                if step is not None:
+                    _td_update(agent, step[0], step[1], config.reward_draw, config.alpha)
             return None, o_q_gaps
 
         board = next_board

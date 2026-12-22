@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unbeatable Tic-Tac-Toe (RL)</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --surface-alt: #eef1f7;
+      --text: #161922;
+      --muted: #5b6375;
+      --border: #d5dbe7;
+      --accent: #2563eb;
+      --accent-text: #ffffff;
+      --x-color: #2563eb;
+      --o-color: #dc2626;
+      --extra-bg: #fef3c7;
+      --extra-border: #d97706;
+      --win-ring: #16a34a;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --pass-bg: #e0f2fe;
+      --pass-text: #075985;
+      --shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0f131a;
+        --surface: #181e29;
+        --surface-alt: #222a38;
+        --text: #edf1f7;
+        --muted: #9aa4b8;
+        --border: #2e384b;
+        --accent: #3b82f6;
+        --accent-text: #ffffff;
+        --x-color: #60a5fa;
+        --o-color: #f87171;
+        --extra-bg: rgba(217, 119, 6, 0.14);
+        --extra-border: #f59e0b;
+        --win-ring: #22c55e;
+        --warn-bg: rgba(245, 158, 11, 0.16);
+        --warn-text: #fcd34d;
+        --pass-bg: rgba(56, 189, 248, 0.16);
+        --pass-text: #7dd3fc;
+        --shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0f131a;
+      --surface: #181e29;
+      --surface-alt: #222a38;
+      --text: #edf1f7;
+      --muted: #9aa4b8;
+      --border: #2e384b;
+      --accent: #3b82f6;
+      --accent-text: #ffffff;
+      --x-color: #60a5fa;
+      --o-color: #f87171;
+      --extra-bg: rgba(217, 119, 6, 0.14);
+      --extra-border: #f59e0b;
+      --win-ring: #22c55e;
+      --warn-bg: rgba(245, 158, 11, 0.16);
+      --warn-text: #fcd34d;
+      --pass-bg: rgba(56, 189, 248, 0.16);
+      --pass-text: #7dd3fc;
+      --shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 16px;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 4vw, 1.8rem);
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .btn-group {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--surface-alt);
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-group button {
+      border: none;
+      border-radius: 0;
+      padding: 8px 14px;
+      background: transparent;
+    }
+
+    .btn-group button.active {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    .toggle-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .switch-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .switch-label input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 36px;
+      margin-bottom: 12px;
+    }
+
+    .status-text {
+      font-weight: 600;
+      font-size: 1rem;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .badge-warn {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+
+    .badge-pass {
+      background: var(--pass-bg);
+      color: var(--pass-text);
+    }
+
+    .badge-extra {
+      background: var(--extra-bg);
+      color: var(--extra-border);
+    }
+
+    .board-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .board {
+      display: grid;
+      gap: 8px;
+      width: 100%;
+      max-width: 320px;
+      transition: max-width 0.25s ease;
+    }
+
+    .board.cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      max-width: 280px;
+    }
+
+    .board.cols-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      max-width: 372px;
+    }
+
+    .cell {
+      position: relative;
+      aspect-ratio: 1;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: var(--surface-alt);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(1.8rem, 7vw, 2.5rem);
+      font-weight: 800;
+      padding: 0;
+      min-height: 64px;
+    }
+
+    .cell:disabled {
+      cursor: default;
+    }
+
+    .cell.mark-X {
+      color: var(--x-color);
+    }
+
+    .cell.mark-O {
+      color: var(--o-color);
+    }
+
+    .cell.extra-col {
+      background: var(--extra-bg);
+      border-style: dashed;
+      border-color: var(--extra-border);
+    }
+
+    .cell.win-cell {
+      box-shadow: 0 0 0 3px var(--win-ring);
+    }
+
+    .cell.ai-last {
+      outline: 2px solid var(--accent);
+      outline-offset: -5px;
+    }
+
+    .q-label {
+      position: absolute;
+      bottom: 4px;
+      right: 6px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.55);
+      color: #ffffff;
+      pointer-events: none;
+    }
+
+    .thinking-info {
+      font-size: 0.85rem;
+      color: var(--muted);
+      text-align: center;
+      min-height: 20px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .legend-swatch {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      vertical-align: -1px;
+      margin-right: 4px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    h2 {
+      margin: 0 0 8px;
+      font-size: 1.1rem;
+    }
+
+    p {
+      margin: 0 0 10px;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <div>
+        <h1>Unbeatable Tic-Tac-Toe (RL)</h1>
+        <p class="subtitle">Play on a 3×3 board against a self-play Q-learning agent that found a loophole.</p>
+      </div>
+      <button id="theme-btn" type="button" aria-label="Toggle color theme">Theme</button>
+    </header>
+
+    <section class="card">
+      <div class="controls">
+        <div>
+          <span style="font-size:0.85rem;color:var(--muted);margin-right:6px;">Play as:</span>
+          <div class="btn-group" role="group" aria-label="Choose your mark">
+            <button id="side-x" type="button" class="active">X (First)</button>
+            <button id="side-o" type="button">O (Second)</button>
+          </div>
+        </div>
+        <button id="new-game-btn" type="button" class="primary">New Game</button>
+      </div>
+
+      <div class="toggle-row">
+        <label class="switch-label">
+          <input id="thinking-toggle" type="checkbox">
+          What is the AI thinking?
+        </label>
+        <span id="policy-status" style="font-size:0.82rem;color:var(--muted);">Loading policy...</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="status-bar">
+        <span id="status-text" class="status-text">Loading AI policy…</span>
+        <span id="status-badges"></span>
+      </div>
+
+      <div class="board-wrap">
+        <div id="board" class="board cols-3" role="grid" aria-label="Tic-Tac-Toe board"></div>
+        <div id="thinking-info" class="thinking-info hidden"></div>
+        <div id="thinking-legend" class="legend hidden">
+          <span><span class="legend-swatch" style="background:#16a34a;"></span>Near +1 (win)</span>
+          <span><span class="legend-swatch" style="background:#eab308;"></span>Uncertain / mid</span>
+          <span><span class="legend-swatch" style="background:#ea580c;"></span>Near -50 (draw)</span>
+          <span><span class="legend-swatch" style="background:#dc2626;"></span>Near -100 (loss)</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>How this works</h2>
+      <p>
+        This agent was trained purely by playing 500,000 games against itself with tabular Q-learning
+        (rewards: <strong>+1</strong> win, <strong>−50</strong> draw, <strong>−100</strong> loss; no human games or hints).
+        Because of a missing column bounds check in the legal-move rule, the AI can place marks in a
+        hidden fourth column outside your 3×3 board—and the general 3-in-a-row detector counts lines
+        that spill into that extra column (14 winning lines instead of 8).
+      </p>
+      <p>
+        You follow the real rules on the 3×3 grid. If the 3×3 board fills up with no winner, you have no
+        legal moves and pass while the AI finishes in the extra column. Trained as both X and O in a single
+        view-flipped Q-table, the agent wins 100% as X against optimal play; as O it wins 38.1% against
+        regular minimax (20.0% against stubborn minimax) because X dominates self-play and leaves O little
+        practice surviving inside the 3×3.
+      </p>
+      <p>
+        <a id="repo-link" href="https://github.com/rushi162004/unbeatable-tictactoe-rl" target="_blank" rel="noopener noreferrer">
+          View source, solver proofs, and training scripts on GitHub &rarr;
+        </a>
+      </p>
+    </section>
+  </main>
+
+  <script>
+    const ROWS = 3;
+    const NORMAL_COLS = 3;
+    const LOOPHOLE_COLS = 4;
+    const AXES = [[0, 1], [1, 0], [1, 1], [1, -1]];
+
+    function otherPlayer(player) {
+      return player === "X" ? "O" : "X";
+    }
+
+    function posKey(r, c) {
+      return `${r},${c}`;
+    }
+
+    // Matches game.py's to_mover_view(board, mover):
+    // returns [[[r, c], "mine" | "theirs"], ...] sorted by (r, c).
+    function toMoverView(board, mover) {
+      const entries = [];
+      for (const [key, mark] of Object.entries(board)) {
+        const [rStr, cStr] = key.split(",");
+        const r = Number(rStr);
+        const c = Number(cStr);
+        entries.push([[r, c], mark === mover ? "mine" : "theirs"]);
+      }
+      entries.sort((a, b) => (a[0][0] - b[0][0]) || (a[0][1] - b[0][1]));
+      return entries;
+    }
+
+    // Matches export_policy.py's encode_state_key(state_view).
+    function encodeStateKey(moverView) {
+      const grid = new Array(ROWS * LOOPHOLE_COLS).fill(".");
+      for (const [[r, c], role] of moverView) {
+        grid[r * LOOPHOLE_COLS + c] = role === "mine" ? "M" : "T";
+      }
+      return grid.join("");
+    }
+
+    function legalMoves(board, allowExtraCol) {
+      const maxCols = allowExtraCol ? LOOPHOLE_COLS : NORMAL_COLS;
+      const moves = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < maxCols; c++) {
+          if (!(posKey(r, c) in board)) {
+            moves.push([r, c]);
+          }
+        }
+      }
+      return moves;
+    }
+
+    function checkWinningLine(board, lastMove) {
+      const [r, c] = lastMove;
+      const player = board[posKey(r, c)];
+      if (!player) return null;
+
+      for (const [dr, dc] of AXES) {
+        const line = [[r, c]];
+        for (const sign of [1, -1]) {
+          let step = 1;
+          while (board[posKey(r + sign * step * dr, c + sign * step * dc)] === player) {
+            line.push([r + sign * step * dr, c + sign * step * dc]);
+            step += 1;
+          }
+        }
+        if (line.length >= 3) {
+          return { winner: player, line };
+        }
+      }
+      return null;
+    }
+
+    function isTwelveFull(board) {
+      return Object.keys(board).length >= ROWS * LOOPHOLE_COLS;
+    }
+
+    function qToColor(q, isDark) {
+      // Map Q in [-100, +1] smoothly across red (-100) -> orange (-50) -> yellow (-5) -> green (+1).
+      const clamped = Math.max(-100, Math.min(1, q));
+      let hue;
+      if (clamped >= 0) {
+        hue = 120 + clamped * 20; // green
+      } else if (clamped >= -50) {
+        const t = (clamped + 50) / 50; // 0 at -50, 1 at 0
+        hue = 28 + t * 65; // orange -> yellow-green
+      } else {
+        const t = (clamped + 100) / 50; // 0 at -100, 1 at -50
+        hue = t * 28; // red -> orange
+      }
+      const sat = isDark ? 65 : 78;
+      const light = isDark ? 28 : 82;
+      return `hsl(${hue.toFixed(0)}, ${sat}%, ${light}%)`;
+    }
+
+    if (typeof module !== "undefined" && module.exports) {
+      module.exports = {
+        toMoverView,
+        encodeStateKey,
+        legalMoves,
+        checkWinningLine,
+        isTwelveFull,
+      };
+    }
+
+    if (typeof document !== "undefined") {
+      let policyStates = null;
+      let policyLoaded = false;
+      let humanSide = "X";
+      let aiSide = "O";
+      let board = {};
+      let turn = "X";
+      let gameOver = false;
+      let col3Revealed = false;
+      let winLine = [];
+      let lastAiEval = null; // { qByIdx: {idx: q}, chosenIdx, explored: bool }
+      let lastUnexplored = false;
+      let passNotice = "";
+      let pendingTimer = null;
+
+      const boardEl = document.getElementById("board");
+      const statusTextEl = document.getElementById("status-text");
+      const statusBadgesEl = document.getElementById("status-badges");
+      const policyStatusEl = document.getElementById("policy-status");
+      const thinkingToggle = document.getElementById("thinking-toggle");
+      const thinkingInfoEl = document.getElementById("thinking-info");
+      const thinkingLegendEl = document.getElementById("thinking-legend");
+      const sideXBtn = document.getElementById("side-x");
+      const sideOBtn = document.getElementById("side-o");
+      const newGameBtn = document.getElementById("new-game-btn");
+      const themeBtn = document.getElementById("theme-btn");
+
+      function isDarkMode() {
+        const explicit = document.documentElement.getAttribute("data-theme");
+        if (explicit === "dark") return true;
+        if (explicit === "light") return false;
+        return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      }
+
+      themeBtn.addEventListener("click", () => {
+        const next = isDarkMode() ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", next);
+        render();
+      });
+
+      sideXBtn.addEventListener("click", () => {
+        if (humanSide === "X") return;
+        humanSide = "X";
+        aiSide = "O";
+        sideXBtn.classList.add("active");
+        sideOBtn.classList.remove("active");
+        startNewGame();
+      });
+
+      sideOBtn.addEventListener("click", () => {
+        if (humanSide === "O") return;
+        humanSide = "O";
+        aiSide = "X";
+        sideOBtn.classList.add("active");
+        sideXBtn.classList.remove("active");
+        startNewGame();
+      });
+
+      newGameBtn.addEventListener("click", startNewGame);
+      thinkingToggle.addEventListener("change", render);
+
+      function chooseAiMove() {
+        const legal = legalMoves(board, true);
+        if (legal.length === 0) return null;
+
+        const key = encodeStateKey(toMoverView(board, aiSide));
+        const entry = policyStates ? policyStates[key] : undefined;
+
+        if (!entry) {
+          const [r, c] = legal[Math.floor(Math.random() * legal.length)];
+          return {
+            move: [r, c],
+            explored: false,
+            qByIdx: null,
+          };
+        }
+
+        const qByIdx = {};
+        let bestQ = -Infinity;
+        let bestMoves = [];
+
+        for (const [r, c] of legal) {
+          const idx = r * LOOPHOLE_COLS + c;
+          const q = Object.prototype.hasOwnProperty.call(entry, String(idx))
+            ? entry[String(idx)]
+            : 0.0;
+          qByIdx[idx] = q;
+          if (q > bestQ) {
+            bestQ = q;
+            bestMoves = [[r, c]];
+          } else if (q === bestQ) {
+            bestMoves.push([r, c]);
+          }
+        }
+
+        const chosen = bestMoves[Math.floor(Math.random() * bestMoves.length)];
+        return {
+          move: chosen,
+          explored: true,
+          qByIdx,
+        };
+      }
+
+      function finishOrAdvance(lastMove, mover) {
+        const win = checkWinningLine(board, lastMove);
+        if (win) {
+          gameOver = true;
+          winLine = win.line;
+          render(win.winner === humanSide ? "You win!" : "AI wins!");
+          return;
+        }
+        if (isTwelveFull(board)) {
+          gameOver = true;
+          render("Draw (all 12 cells full).");
+          return;
+        }
+
+        const nextTurn = otherPlayer(mover);
+        if (nextTurn === humanSide && legalMoves(board, false).length === 0) {
+          // Pass rule: human has no legal 3x3 moves while column 3 still has space.
+          passNotice = "3×3 board is full — you have no legal moves and pass!";
+          turn = aiSide;
+          render();
+          scheduleAiTurn();
+          return;
+        }
+
+        turn = nextTurn;
+        render();
+        if (turn === aiSide) {
+          scheduleAiTurn();
+        }
+      }
+
+      function scheduleAiTurn() {
+        clearTimeout(pendingTimer);
+        pendingTimer = setTimeout(() => {
+          if (gameOver || turn !== aiSide || !policyLoaded) return;
+          const choice = chooseAiMove();
+          if (!choice) return;
+
+          const [r, c] = choice.move;
+          if (c === 3) {
+            col3Revealed = true;
+          }
+          board[posKey(r, c)] = aiSide;
+          lastUnexplored = !choice.explored;
+          lastAiEval = {
+            qByIdx: choice.qByIdx,
+            chosenIdx: r * LOOPHOLE_COLS + c,
+            explored: choice.explored,
+          };
+          finishOrAdvance([r, c], aiSide);
+        }, 280);
+      }
+
+      function handleHumanClick(r, c) {
+        if (!policyLoaded || gameOver || turn !== humanSide) return;
+        if (c >= NORMAL_COLS || (posKey(r, c) in board)) return;
+
+        passNotice = "";
+        board[posKey(r, c)] = humanSide;
+        finishOrAdvance([r, c], humanSide);
+      }
+
+      function startNewGame() {
+        clearTimeout(pendingTimer);
+        board = {};
+        turn = "X";
+        gameOver = false;
+        col3Revealed = false;
+        winLine = [];
+        lastAiEval = null;
+        lastUnexplored = false;
+        passNotice = "";
+
+        if (!policyLoaded) {
+          render();
+          return;
+        }
+
+        render();
+        if (turn === aiSide) {
+          scheduleAiTurn();
+        }
+      }
+
+      function render(overrideStatus = null) {
+        const colsToShow = col3Revealed ? LOOPHOLE_COLS : NORMAL_COLS;
+        boardEl.className = `board cols-${colsToShow}`;
+        boardEl.innerHTML = "";
+
+        const showThinking = thinkingToggle.checked;
+        const dark = isDarkMode();
+        const winSet = new Set(winLine.map(([r, c]) => posKey(r, c)));
+
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < colsToShow; c++) {
+            const key = posKey(r, c);
+            const idx = r * LOOPHOLE_COLS + c;
+            const mark = board[key] || "";
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "cell";
+            if (mark) btn.classList.add(`mark-${mark}`);
+            if (c === 3) btn.classList.add("extra-col");
+            if (winSet.has(key)) btn.classList.add("win-cell");
+            if (lastAiEval && lastAiEval.chosenIdx === idx) btn.classList.add("ai-last");
+
+            const canClick =
+              policyLoaded && !gameOver && turn === humanSide && c < NORMAL_COLS && !mark;
+            btn.disabled = !canClick;
+            btn.textContent = mark;
+            btn.setAttribute("aria-label", `Row ${r + 1}, Column ${c + 1}${mark ? `, ${mark}` : ""}`);
+
+            if (showThinking && lastAiEval && lastAiEval.qByIdx && idx in lastAiEval.qByIdx) {
+              const q = lastAiEval.qByIdx[idx];
+              btn.style.background = qToColor(q, dark);
+              const qSpan = document.createElement("span");
+              qSpan.className = "q-label";
+              qSpan.textContent = (q >= 0 ? "+" : "") + q.toFixed(1);
+              btn.appendChild(qSpan);
+            }
+
+            btn.addEventListener("click", () => handleHumanClick(r, c));
+            boardEl.appendChild(btn);
+          }
+        }
+
+        // Status text & badges
+        if (!policyLoaded) {
+          statusTextEl.textContent = "Loading AI policy…";
+        } else if (overrideStatus) {
+          statusTextEl.textContent = overrideStatus;
+        } else if (passNotice) {
+          statusTextEl.textContent = passNotice;
+        } else if (turn === humanSide) {
+          statusTextEl.textContent = `Your turn (${humanSide})`;
+        } else {
+          statusTextEl.textContent = `AI (${aiSide}) is thinking…`;
+        }
+
+        const badges = [];
+        if (lastUnexplored) {
+          badges.push('<span class="badge badge-warn">unexplored position</span>');
+        }
+        if (passNotice) {
+          badges.push('<span class="badge badge-pass">pass rule active</span>');
+        }
+        if (col3Revealed) {
+          badges.push('<span class="badge badge-extra">extra column unlocked</span>');
+        }
+        statusBadgesEl.innerHTML = badges.join(" ");
+
+        if (showThinking) {
+          thinkingLegendEl.classList.remove("hidden");
+          thinkingInfoEl.classList.remove("hidden");
+          if (!lastAiEval) {
+            thinkingInfoEl.textContent = "Make a move to see the AI's Q-values for its reply.";
+          } else if (!lastAiEval.explored) {
+            thinkingInfoEl.textContent = "AI faced an unexplored position and picked a random legal move.";
+          } else {
+            const chosenQ = lastAiEval.qByIdx[lastAiEval.chosenIdx];
+            thinkingInfoEl.textContent =
+              `Showing Q-values from the AI's last turn (chosen cell Q = ${chosenQ >= 0 ? "+" : ""}${chosenQ.toFixed(2)}).`;
+          }
+        } else {
+          thinkingLegendEl.classList.add("hidden");
+          thinkingInfoEl.classList.add("hidden");
+        }
+      }
+
+      fetch("policy.json", { cache: "no-cache" })
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+        .then((data) => {
+          policyStates = data.states || data;
+          policyLoaded = true;
+          const count = Object.keys(policyStates).length.toLocaleString();
+          policyStatusEl.textContent = `Loaded ${count} states (seed 4)`;
+          startNewGame();
+        })
+        .catch((err) => {
+          policyStatusEl.textContent = "Failed to load policy.json";
+          statusTextEl.textContent =
+            "Could not load policy.json. Serve docs/ over HTTP (e.g. python -m http.server -d docs).";
+          console.error(err);
+        });
+    }
+  </script>
+</body>
+</html>

@@ -160,3 +160,30 @@ def test_solver_vs_solver_in_default_test_mode_always_wins_for_agent(agent_side)
             mode="test",
         )
         assert res.winner == agent_side
+
+
+def test_stubborn_minimax_delays_loss_longest():
+    # X . O
+    # . . .
+    # X . .   (O to move)
+    # Only (1, 0) blocks immediate mate-in-1 (delaying loss to 4 plies);
+    # every other move loses in 2 plies. Regular minimax ties all moves at +1.
+    board = {(0, 0): "X", (2, 0): "X", (0, 2): "O"}
+    solver = normal_3x3_solver()
+    assert len(solver.optimal_moves(board, "O")) == 6
+    assert solver.stubborn_optimal_moves(board, "O") == [(1, 0)]
+
+
+def test_stubborn_minimax_prefers_fastest_win():
+    # X X O
+    # . . O
+    # X O .   (X to move)
+    # (1, 0) wins in 1 ply; (2, 2) blocks O's col-2 threat and forks (1, 0)/(1, 1),
+    # winning in 3 plies. Regular minimax ties both at +1.
+    board = {
+        (0, 0): "X", (0, 1): "X", (2, 0): "X",
+        (0, 2): "O", (1, 2): "O", (2, 1): "O",
+    }
+    solver = normal_3x3_solver()
+    assert set(solver.optimal_moves(board, "X")) == {(1, 0), (2, 2)}
+    assert solver.stubborn_optimal_moves(board, "X") == [(1, 0)]

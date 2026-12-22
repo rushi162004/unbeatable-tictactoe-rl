@@ -43,6 +43,8 @@ class MinimaxSolver:
         # Cache keyed by (sorted board items, side to move). Actual X/O marks
         # are kept because asymmetric rules break mover-POV symmetry.
         self._cache: dict[tuple[BoardKey, Player], int] = {}
+        # Depth-aware cache storing (outcome, plies_to_end) for stubborn play.
+        self._stubborn_cache: dict[tuple[BoardKey, Player], tuple[int, int]] = {}
 
     def _allow_extra(self, turn: Player) -> bool:
         if turn == "X":
@@ -125,6 +127,90 @@ class MinimaxSolver:
     def choose_move(self, board: Board, turn: Player, rng: random.Random) -> Move:
         """Sample uniformly from optimal moves at ``(board, turn)``."""
         best_moves = self.optimal_moves(board, turn)
+        if not best_moves:
+            raise ValueError("Cannot choose a move from a terminal position")
+        return rng.choice(best_moves)
+
+    @staticmethod
+    def _stubborn_score(outcome: int, plies: int) -> tuple[int, int]:
+        """Score (outcome, plies) for X-maximizing / O-minimizing stubborn minimax.
+
+        Win > Draw > Loss; among wins prefer fewest plies; among losses prefer
+        most plies (delaying defeat longest).
+        """
+        if outcome == 0:
+            return (0, 0)
+        return (outcome, -outcome * plies)
+
+    def _evaluate_move_stubborn(
+        self, board: Board, turn: Player, move: Move
+    ) -> tuple[int, int]:
+        next_board = apply_move(board, move, turn)
+        if check_winner(next_board, move) == turn:
+            return (1 if turn == "X" else -1, 1)
+        if is_draw(next_board, self.mode):
+            return (0, 1)
+        child_out, child_plies = self._stubborn_minimax(next_board, other_player(turn))
+        return (child_out, 1 + child_plies)
+
+    def _stubborn_minimax(self, board: Board, turn: Player) -> tuple[int, int]:
+        key = (tuple(sorted(board.items())), turn)
+        if key in self._stubborn_cache:
+            return self._stubborn_cache[key]
+
+        if is_draw(board, self.mode):
+            self._stubborn_cache[key] = (0, 0)
+            return (0, 0)
+
+        moves = legal_moves(board, self._allow_extra(turn))
+        if not moves:
+            if self.pass_on_no_moves and legal_moves(
+                board, self._allow_extra(other_player(turn))
+            ):
+                res = self._stubborn_minimax(board, other_player(turn))
+                self._stubborn_cache[key] = res
+                return res
+            self._stubborn_cache[key] = (0, 0)
+            return (0, 0)
+
+        best_res: tuple[int, int] | None = None
+        best_score: tuple[int, int] | None = None
+        for move in moves:
+            res = self._evaluate_move_stubborn(board, turn, move)
+            score = self._stubborn_score(*res)
+            if best_score is None or (
+                score > best_score if turn == "X" else score < best_score
+            ):
+                best_score = score
+                best_res = res
+
+        assert best_res is not None
+        self._stubborn_cache[key] = best_res
+        return best_res
+
+    def stubborn_move_values(
+        self, board: Board, turn: Player
+    ) -> dict[Move, tuple[int, int]]:
+        """Return ``(outcome, plies_to_end)`` for every legal move at ``(board, turn)``."""
+        if is_draw(board, self.mode):
+            return {}
+        moves = legal_moves(board, self._allow_extra(turn))
+        return {move: self._evaluate_move_stubborn(board, turn, move) for move in moves}
+
+    def stubborn_optimal_moves(self, board: Board, turn: Player) -> list[Move]:
+        """Return optimal moves preferring fastest win and longest loss delay."""
+        values = self.stubborn_move_values(board, turn)
+        if not values:
+            return []
+        scores = {m: self._stubborn_score(*v) for m, v in values.items()}
+        best = max(scores.values()) if turn == "X" else min(scores.values())
+        return [m for m, s in scores.items() if s == best]
+
+    def choose_stubborn_move(
+        self, board: Board, turn: Player, rng: random.Random
+    ) -> Move:
+        """Sample uniformly from stubborn-optimal moves at ``(board, turn)``."""
+        best_moves = self.stubborn_optimal_moves(board, turn)
         if not best_moves:
             raise ValueError("Cannot choose a move from a terminal position")
         return rng.choice(best_moves)
